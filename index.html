@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Bé Lắp Ráp Xe Đạp</title>
+    <style>
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            user-select: none; 
+            -webkit-user-select: none; 
+            touch-action: none;
+        }
+        
+        body, html {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB 0%, #87CEEB 60%, #7CFC00 60%, #32CD32 100%);
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        /* Màn hình khởi đầu */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100dvh;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 5000;
+            backdrop-filter: blur(15px);
+        }
+
+        #start-button {
+            padding: 25px 60px;
+            font-size: clamp(30px, 8vw, 50px);
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(45deg, #FF4757, #FF6B6B);
+            border: 6px solid white;
+            border-radius: 100px;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(255, 71, 87, 0.6);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        #timer {
+            position: absolute;
+            top: env(safe-area-inset-top, 20px);
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            z-index: 100;
+            border: 2px solid white;
+            display: none;
+        }
+
+        .title {
+            position: absolute; 
+            top: calc(env(safe-area-inset-top, 20px) + 50px); 
+            left: 20px;
+            color: white;
+            font-size: clamp(18px, 5vw, 28px);
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #FF6B6B;
+            z-index: 10;
+        }
+
+        #game-wrapper {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100vw; height: 100dvh;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding-bottom: 25dvh; /* Chừa chỗ cho panel dưới */
+        }
+
+        #game-container {
+            position: relative;
+            width: 900px;
+            height: 700px;
+            max-width: 95vw;
+            max-height: 60dvh;
+        }
+
+        #bike-frame {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 10px 15px rgba(0,0,0,0.2));
+        }
+
+        .drop-zone {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            /* border: 2px dashed rgba(255,255,255,0.5); /* Để debug vị trí */
+            border-radius: 50%;
+            z-index: 5;
+        }
+
+        #inventory-panel {
+            position: fixed; 
+            bottom: 0; left: 0; width: 100vw; 
+            height: 22dvh;
+            background: rgba(255, 255, 255, 0.3);
+            border-top: 4px solid rgba(255,255,255,0.5);
+            backdrop-filter: blur(10px);
+            border-radius: 30px 30px 0 0;
+            display: none;
+            justify-content: space-evenly; 
+            align-items: center;
+            z-index: 1000;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        .draggable {
+            position: relative;
+            touch-action: none;
+            filter: drop-shadow(0 5px 8px rgba(0,0,0,0.3));
+        }
+        
+        #drag-saddle { width: 15vmin; height: 15vmin; }
+        #drag-wheel-back { width: 22vmin; height: 22vmin; }
+        #drag-pedal { width: 12vmin; height: 12vmin; }
+        #drag-wheel-front { width: 22vmin; height: 22vmin; }
+        #drag-seat { width: 20vmin; height: 12vmin; }
+
+        .draggable.dragging {
+            z-index: 2000;
+            transform: scale(1.2);
+            opacity: 0.9;
+        }
+        
+        .draggable.placed {
+            position: absolute !important;
+            filter: none;
+            z-index: 10;
+        }
+
+        #victory-text {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: clamp(40px, 12vw, 90px);
+            font-weight: 900;
+            color: #FFD700;
+            text-shadow: 0 0 20px #FF4500, 4px 4px 0px #8B4513;
+            z-index: 4000;
+            pointer-events: none;
+            transition: transform 0.5s cubic-bezier(0.17, 0.89, 0.32, 1.49);
+            text-align: center;
+            width: 100%;
+        }
+        #victory-text.show { transform: translate(-50%, -50%) scale(1); }
+
+        #status-notification {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            width: 120px; height: 120px;
+            background: white;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 3000;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transition: transform 0.3s;
+        }
+        #status-notification.show { transform: translate(-50%, -50%) scale(1); }
+        .status-icon { font-size: 80px; font-weight: bold; color: white; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+
+        .particle {
+            position: absolute; border-radius: 50%; pointer-events: none; z-index: 4500;
+            animation: explode 1.2s ease-out forwards;
+        }
+        @keyframes explode {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+
+        .firework-shell {
+            position: absolute; width: 8px; height: 8px; border-radius: 50%; z-index: 4400;
+            animation: shoot 0.7s ease-out forwards;
+        }
+        @keyframes shoot {
+            0% { transform: translateY(100vh); opacity: 1; }
+            100% { transform: translateY(var(--ty)); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="start-screen">
+    <button id="start-button">Bắt đầu</button>
+</div>
+
+<div id="timer">00:00</div>
+<div class="title">BÉ LẮP RÁP XE ĐẠP</div>
+
+<div id="status-notification">
+    <div class="status-icon" id="status-icon"></div>
+</div>
+
+<div id="victory-text">CHIẾN THẮNG!</div>
+
+<div id="game-wrapper">
+    <div id="game-container">
+        <!-- SVG Khung xe -->
+        <svg id="bike-frame" viewBox="0 0 1000 800">
+            <defs>
+                <linearGradient id="frameColor" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#ff6b81"/><stop offset="100%" stop-color="#ff4757"/>
+                </linearGradient>
+                <linearGradient id="metal" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#ecf0f1"/><stop offset="100%" stop-color="#95a5a6"/>
+                </linearGradient>
+            </defs>
+            <!-- Khung xe cơ bản -->
+            <path d="M 300 550 L 500 550" stroke="url(#frameColor)" stroke-width="32" stroke-linecap="round"/>
+            <path d="M 300 550 L 420 320 L 500 550" fill="none" stroke="url(#frameColor)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 500 550 Q 580 460 620 280 L 700 550" fill="none" stroke="url(#frameColor)" stroke-width="26" stroke-linecap="round"/>
+            <!-- Tay lái -->
+            <line x1="620" y1="280" x2="590" y2="180" stroke="url(#metal)" stroke-width="22" stroke-linecap="round"/>
+            <path d="M 500 180 Q 590 130 650 180" fill="none" stroke="url(#metal)" stroke-width="24" stroke-linecap="round"/>
+            <!-- Trục bánh -->
+            <circle cx="500" cy="550" r="40" fill="url(#frameColor)"/>
+        </svg>
+
+        <!-- Drop Zones: Căn chỉnh lại tọa độ Y (top) thấp xuống để khớp khung -->
+        <div class="drop-zone" id="zone-seat" style="left: 26%; top: 44%; width: 20%; height: 12%;" data-accept="seat"></div>
+        <div class="drop-zone" id="zone-saddle" style="left: 42%; top: 34%; width: 12%; height: 12%;" data-accept="saddle"></div>
+        <div class="drop-zone" id="zone-wheel-back" style="left: 30%; top: 68%; width: 30%; height: 30%;" data-accept="wheel-back"></div>
+        <div class="drop-zone" id="zone-pedal" style="left: 50%; top: 68%; width: 12%; height: 12%;" data-accept="pedal"></div>
+        <div class="drop-zone" id="zone-wheel-front" style="left: 70%; top: 68%; width: 30%; height: 30%;" data-accept="wheel-front"></div>
+    </div>
+</div>
+
+<div id="inventory-panel">
+    <div class="draggable" id="drag-saddle" data-target="zone-saddle">
+        <svg viewBox="-70 -60 140 120"><path d="M-45,10 C-55,-20 -20,-30 10,-30 C45,-30 60,-5 60,10 C60,20 40,22 10,22 C-20,22 -40,22 -45,10 Z" fill="#d35400"/></svg>
+    </div>
+    <div class="draggable" id="drag-wheel-back" data-target="zone-wheel-back">
+        <svg viewBox="-150 -150 300 300"><circle cx="0" cy="0" r="130" fill="none" stroke="#111" stroke-width="30"/><circle cx="0" cy="0" r="20" fill="#bdc3c7"/></svg>
+    </div>
+    <div class="draggable" id="drag-pedal" data-target="zone-pedal">
+        <svg viewBox="-50 -50 100 100"><circle cx="0" cy="0" r="25" fill="none" stroke="#bdc3c7" stroke-width="8"/><rect x="15" y="10" width="30" height="15" fill="#2c3e50" rx="3"/></svg>
+    </div>
+    <div class="draggable" id="drag-wheel-front" data-target="zone-wheel-front">
+        <svg viewBox="-150 -150 300 300"><circle cx="0" cy="0" r="130" fill="none" stroke="#111" stroke-width="30"/><circle cx="0" cy="0" r="20" fill="#bdc3c7"/></svg>
+    </div>
+    <div class="draggable" id="drag-seat" data-target="zone-seat">
+        <svg viewBox="-100 -50 200 100"><rect x="-80" y="-20" width="160" height="30" rx="8" fill="#d35400"/></svg>
+    </div>
+</div>
+
+<script>
+    const startScreen = document.getElementById('start-screen');
+    const startButton = document.getElementById('start-button');
+    const gameWrapper = document.getElementById('game-wrapper');
+    const inventoryPanel = document.getElementById('inventory-panel');
+    const container = document.getElementById('game-container');
+    const timerDisplay = document.getElementById('timer');
+    const statusNotif = document.getElementById('status-notification');
+    const statusIcon = document.getElementById('status-icon');
+    const victoryText = document.getElementById('victory-text');
+
+    let activeItem = null;
+    let placedCount = 0;
+    let startTime;
+    let timerInterval;
+    let isGameRunning = false;
+    let offset = { x: 0, y: 0 };
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    startButton.addEventListener('click', () => {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        startScreen.style.display = 'none';
+        gameWrapper.style.display = 'flex';
+        inventoryPanel.style.display = 'flex';
+        timerDisplay.style.display = 'block';
+        isGameRunning = true;
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 1000);
+    });
+
+    function updateTimer() {
+        if (!isGameRunning) return;
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+        const secs = (elapsed % 60).toString().padStart(2, '0');
+        timerDisplay.textContent = `${mins}:${secs}`;
+    }
+
+    function playSound(isSuccess) {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.frequency.setValueAtTime(isSuccess ? 800 : 200, now);
+        if (isSuccess) osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+        g.gain.setValueAtTime(0.1, now);
+        g.gain.linearRampToValueAtTime(0, now + 0.2);
+        osc.start(); osc.stop(now + 0.2);
+    }
+
+    function showStatus(isCorrect) {
+        statusIcon.textContent = isCorrect ? '✓' : '✕';
+        statusIcon.style.backgroundColor = isCorrect ? '#4CAF50' : '#FF4757';
+        statusNotif.classList.add('show');
+        setTimeout(() => statusNotif.classList.remove('show'), 600);
+    }
+
+    function createFirework() {
+        const shell = document.createElement('div');
+        shell.className = 'firework-shell';
+        shell.style.left = Math.random() * 100 + 'vw';
+        const color = `hsl(${Math.random() * 360}, 100%, 60%)`;
+        shell.style.backgroundColor = color;
+        const targetY = Math.random() * 60 + 10;
+        shell.style.setProperty('--ty', targetY + 'vh');
+        document.body.appendChild(shell);
+        
+        setTimeout(() => {
+            const rect = shell.getBoundingClientRect();
+            for(let i=0; i<40; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = rect.left + 'px';
+                p.style.top = rect.top + 'px';
+                p.style.background = color;
+                p.style.width = p.style.height = (Math.random() * 10 + 5) + 'px';
+                const ang = Math.random() * Math.PI * 2;
+                const dist = Math.random() * 200 + 50;
+                p.style.setProperty('--tx', Math.cos(ang) * dist + 'px');
+                p.style.setProperty('--ty', Math.sin(ang) * dist + 'px');
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 1200);
+            }
+            shell.remove();
+        }, 700);
+    }
+
+    // Logic kéo thả đồng nhất cho cả Pointer và Touch
+    function handleStart(e) {
+        if (!isGameRunning) return;
+        const target = e.target.closest('.draggable');
+        if (!target || target.classList.contains('placed')) return;
+        
+        activeItem = target;
+        const rect = activeItem.getBoundingClientRect();
+        const clientX = e.clientX || e.touches[0].clientX;
+        const clientY = e.clientY || e.touches[0].clientY;
+        
+        offset.x = clientX - rect.left;
+        offset.y = clientY - rect.top;
+        
+        activeItem.classList.add('dragging');
+        activeItem.style.position = 'fixed';
+        updatePosition(clientX, clientY);
+    }
+
+    function handleMove(e) {
+        if (!activeItem) return;
+        const clientX = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+        const clientY = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+        updatePosition(clientX, clientY);
+    }
+
+    function handleEnd(e) {
+        if (!activeItem) return;
+        
+        const zone = document.getElementById(activeItem.dataset.target);
+        const zRect = zone.getBoundingClientRect();
+        const iRect = activeItem.getBoundingClientRect();
+        
+        const dist = Math.hypot(
+            (iRect.left + iRect.width/2) - (zRect.left + zRect.width/2),
+            (iRect.top + iRect.height/2) - (zRect.top + zRect.height/2)
+        );
+
+        if (dist < 80) {
+            // Khớp thành công
+            container.appendChild(activeItem);
+            activeItem.style.position = 'absolute';
+            activeItem.style.left = zone.style.left;
+            activeItem.style.top = zone.style.top;
+            activeItem.style.transform = 'translate(-50%, -50%)';
+            activeItem.classList.remove('dragging');
+            activeItem.classList.add('placed');
+            playSound(true);
+            showStatus(true);
+            placedCount++;
+
+            if (placedCount === 5) {
+                // Kết thúc game
+                isGameRunning = false;
+                clearInterval(timerInterval); // Dừng đồng hồ ngay lập tức
+                victoryText.classList.add('show');
+                for(let i=0; i<50; i++) setTimeout(createFirework, i * 150);
+            }
+        } else {
+            // Thất bại - Quay về panel
+            activeItem.classList.remove('dragging');
+            activeItem.style.position = 'relative';
+            activeItem.style.left = 'auto';
+            activeItem.style.top = 'auto';
+            activeItem.style.transform = 'none';
+            playSound(false);
+            showStatus(false);
+        }
+        activeItem = null;
+    }
+
+    function updatePosition(x, y) {
+        if (!activeItem) return;
+        activeItem.style.left = (x - offset.x) + 'px';
+        activeItem.style.top = (y - offset.y) + 'px';
+    }
+
+    // Gán sự kiện cho cả PC và Mobile
+    document.addEventListener('mousedown', handleStart);
+    document.addEventListener('mousemove', handleMove);
+    document.addEventListener('mouseup', handleEnd);
+
+    document.addEventListener('touchstart', handleStart, {passive: false});
+    document.addEventListener('touchmove', handleMove, {passive: false});
+    document.addEventListener('touchend', handleEnd);
+
+</script>
+</body>
+</html>
